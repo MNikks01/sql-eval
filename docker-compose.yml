@@ -1,0 +1,75 @@
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  stop_grace_period: 20s
+
+x-api: &api
+  <<: *hardened
+  build: { context: ., dockerfile: apps/api/Dockerfile }
+  depends_on:
+    postgres: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: sqleval
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: sqleval
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sqleval"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    <<: *api
+    environment:
+      DATABASE_URL: postgres://sqleval:${POSTGRES_PASSWORD}@postgres:5432/sqleval
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+      EVAL_RATE_LIMIT_PER_MINUTE: ${EVAL_RATE_LIMIT_PER_MINUTE:-10}
+      HEAVY_RATE_LIMIT_PER_MINUTE: ${HEAVY_RATE_LIMIT_PER_MINUTE:-30}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      APP_ENV: ${APP_ENV:-development}
+      GIT_SHA: ${GIT_SHA:-}
+    ports: ["${API_PORT:-3000}:3000"]
+
+  worker:
+    <<: *api
+    command: ["node", "dist/worker.js"]
+    environment:
+      DATABASE_URL: postgres://sqleval:${POSTGRES_PASSWORD}@postgres:5432/sqleval
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GENERATOR_MODEL: ${GENERATOR_MODEL:-claude-opus-5-5}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      APP_ENV: ${APP_ENV:-development}
+      GIT_SHA: ${GIT_SHA:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9091/healthz"]
+      interval: 30s
+
+  web:
+    <<: *hardened
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    environment:
+      API_URL: http://api:3000
+    ports: ["${WEB_PORT:-3001}:3001"]
+    tmpfs: [/app/apps/web/.next/cache]
+    depends_on:
+      api: { condition: service_healthy }
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    volumes: ["./ops/prometheus:/etc/prometheus:ro"]
+    ports: ["${PROMETHEUS_PORT:-9090}:9090"]
+    depends_on: [api, worker]
+
+volumes:
+  pgdata:
