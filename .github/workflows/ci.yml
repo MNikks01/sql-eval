@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit --prod --audit-level high
@@ -58,7 +58,7 @@ jobs:
           curl -s 'http://localhost:9090/api/v1/query?query=eval_items_total' | grep -q '"result":\[{'
           curl -sf http://localhost:9090/api/v1/rules | grep -q WorkerStalled
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Browser tests (Playwright)
