@@ -124,6 +124,8 @@ describe.skipIf(!adminUrl)("text-to-SQL eval API, queue and leaderboard (Postgre
     const url = new URL(adminUrl!);
     url.pathname = `/${dbName}`;
     pool = new pg.Pool({ connectionString: url.toString() });
+    // DROP DATABASE ... WITH (FORCE) in afterAll kills any backend still open; don't let that crash the run.
+    for (const p of [admin, pool]) p.on("error", () => {});
     expect(await migrate(pool)).toEqual(["001_init.sql", "002_idempotency.sql", "003_pairs_dataset_idx.sql"]);
     const keys = new ApiKeyRepository(pool);
     key = await keys.create("test");
