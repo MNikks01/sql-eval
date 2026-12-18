@@ -2,6 +2,8 @@
 
 An execution-based eval harness for text-to-SQL. You load a schema with sample data, build a set of questions whose gold SQL has been run and checked, and score models by running their SQL in a sandbox and comparing the result rows with the gold query's. Public datasets get a leaderboard page.
 
+![sql-eval demo](docs/demo.gif)
+
 ## Features
 
 - **Schema ingest:** `CREATE TABLE` DDL plus `INSERT` seed rows, loaded into a locked-down in-memory DuckDB. The API stores a one-line-per-table schema summary.
