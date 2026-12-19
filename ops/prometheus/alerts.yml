@@ -34,7 +34,7 @@ groups:
         labels: { severity: critical }
         annotations: { summary: "Eval worker is down" }
       - alert: WorkerStalled
-        expr: time() - worker_last_loop_timestamp_seconds > 120
+        expr: time() - worker_last_loop_timestamp_seconds{job="worker"} > 120
         for: 2m
         labels: { severity: critical }
         annotations: { summary: "Eval worker has not polled the queue for over two minutes" }
